@@ -124,6 +124,26 @@ input,select{font:400 16px var(--f-body);padding:10px 11px;border-radius:10px;bo
 .gsteps li{counter-increment:g;display:grid;grid-template-columns:26px 1fr;gap:2px 8px;font-size:13.5px;line-height:1.5}
 .gsteps li::before{content:counter(g);grid-row:span 2;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 12px var(--f-mono)}
 .gsteps b{font-size:14px}
+.gsteps li.warn{background:color-mix(in srgb,var(--aed) 10%,transparent);border-radius:8px;padding:6px 6px 6px 0;margin-left:-2px}
+.gsteps li.warn::before{background:var(--aed)}
+.gsteps li.warn b{color:var(--aed)}
+.gsteps li.warn b::after{content:" ⚠ 꼭 지키기";font-size:11.5px;font-weight:700}
+.vbar{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.vbar button{margin-left:auto}
+.arr{margin-top:12px;border:2px solid var(--accent);border-radius:12px;padding:10px 12px}
+.arr h3{margin:0 0 6px;font-size:15px}
+.arr ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.arr li{display:grid;grid-template-columns:28px 1fr;gap:2px 8px;font-size:13.5px;line-height:1.5}
+.arr li>i{grid-row:span 2;font-style:normal;font-size:18px;text-align:center}
+.arr li span{color:var(--muted)}
+.arr img{max-width:100%;border-radius:8px;margin-top:4px}
+.inbar{position:absolute;left:50%;top:48px;transform:translateX(-50%);z-index:500;background:var(--sheet);color:var(--ink);border:1px solid var(--line);font-size:12.5px;padding:5px 6px 5px 12px;border-radius:999px;display:flex;align-items:center;gap:6px;white-space:nowrap;max-width:92%;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.inbar button{border:0;border-radius:999px;background:var(--accent);color:#fff;font:600 12px var(--f-body);padding:5px 10px;cursor:pointer}
+.inbar .x{background:transparent;color:var(--muted);padding:4px 6px}
+.here-pin{width:22px;height:22px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 7px rgba(37,99,235,.28)}
+.mt{display:flex;flex-direction:column;gap:8px}.mt .big{font:700 30px var(--f-mono);text-align:center}
+.mt table{width:100%;border-collapse:collapse;font-size:12.5px}.mt td,.mt th{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left}
+.mt .row2{display:flex;gap:6px;flex-wrap:wrap}.mt .row2>*{flex:1}
 .gsteps span{color:var(--muted)}
 .gacts{display:flex;gap:6px;flex-wrap:wrap}.gacts>*{flex:1;min-width:0}
 .pv{position:fixed;inset:0;z-index:1600;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -159,7 +179,7 @@ input,select{font:400 16px var(--f-body);padding:10px 11px;border-radius:10px;bo
 <div class="app">
   <header class="gut">
     <div class="logo">CNU</div>
-    <div style="min-width:0"><h1>충남대 안전·편의 지도</h1><p>길을알려조 · v2</p></div>
+    <div style="min-width:0"><h1>충남대 안전·편의 지도</h1><p>길을알려조 · v3</p></div>
     <button class="hbtn" id="adminBtn">🔐 관리자</button>
   </header>
   <div class="pickers gut">
@@ -170,6 +190,7 @@ input,select{font:400 16px var(--f-body);padding:10px 11px;border-radius:10px;bo
   <div class="mapwrap">
     <div id="map"></div>
     <div class="gpsbar" id="gps">위치 권한을 허용하면 내 위치가 표시돼요</div>
+    <div class="inbar" id="inbar" hidden></div>
     <button class="locate" id="locate" aria-label="내 위치 따라가기">◎</button>
     <div class="fab" id="fab">
       <button class="btn btn-sos" id="sos">⚡ 가장 가까운 AED</button>
@@ -188,16 +209,12 @@ input,select{font:400 16px var(--f-body);padding:10px 11px;border-radius:10px;bo
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 /* =========================================================
    설정
-   - FIREBASE_CONFIG 를 채우면: 팀 공유 DB + 진짜 관리자 로그인(이메일/비밀번호)
-   - 비워두면(null): 시연 모드. 데이터는 이 기기에만 저장, 관리자 비번은 DEMO_ADMIN_PASSWORD
+   - 데이터(시설·제보·기록)는 이 기기 브라우저(localStorage)에 저장
+   - 관리자 비번은 DEMO_ADMIN_PASSWORD
    ========================================================= */
-const FIREBASE_CONFIG = null;
 const DEMO_ADMIN_PASSWORD = "cnuroad";   // 시연용. 코드에 보이므로 실제 운영에는 쓰지 마세요.
 
 const TYPES={
@@ -346,43 +363,28 @@ function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL
   img.onload=()=>{const k=Math.min(1,640/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.65))};img.onerror=rej;img.src=u})}
 
-/* ---------- 데이터 저장소 (시연: localStorage / 운영: Firebase) ---------- */
-const S={facilities:[],reports:[],isAdmin:false,mode:FIREBASE_CONFIG?"firebase":"demo",fb:null,unsubRep:null};
+/* ---------- 데이터 저장소 (localStorage) ---------- */
+const S={facilities:[],reports:[],isAdmin:false,mode:"demo"};
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("기기 저장 공간이 부족해요");return false}}};
 const DB={
   init(){
-    if(S.mode==="firebase"&&window.firebase){
-      firebase.initializeApp(FIREBASE_CONFIG);S.fb={auth:firebase.auth(),db:firebase.firestore()};
-      S.fb.db.collection("facilities").onSnapshot(s=>{S.facilities=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>toast("시설 데이터를 불러오지 못했어요"));
-      S.fb.auth.onAuthStateChanged(async u=>{
-        S.isAdmin=false;if(S.unsubRep){S.unsubRep();S.unsubRep=null}
-        if(u){const a=await S.fb.db.collection("admins").doc(u.uid).get().catch(()=>null);
-          if(a&&a.exists){S.isAdmin=true;S.unsubRep=S.fb.db.collection("reports").orderBy("createdAt","desc").onSnapshot(s=>{S.reports=s.docs.map(d=>({id:d.id,...d.data()}));refresh()})}
-          else{toast("관리자로 등록되지 않은 계정이에요");S.fb.auth.signOut()}}
-        refresh();
-      });
-    }else{
-      S.mode="demo";
-      let fac=LS.get("cnu-fac",null);
-      if(!fac||LS.get("cnu-ver","")!==DATA_VERSION){fac=SEED.slice().concat((fac||[]).filter(f=>!f.sample&&!/^s\d+$/.test(f.id)));LS.set("cnu-fac",fac);LS.set("cnu-ver",DATA_VERSION)}
-      S.facilities=fac;
-      S.reports=LS.get("cnu-rep",[]);
-      try{S.isAdmin=sessionStorage.getItem("cnu-admin")==="1"}catch(e){}
-      refresh();
-    }
+    let fac=LS.get("cnu-fac",null);
+    if(!fac||LS.get("cnu-ver","")!==DATA_VERSION){fac=SEED.slice().concat((fac||[]).filter(f=>!f.sample&&!/^s\d+$/.test(f.id)));LS.set("cnu-fac",fac);LS.set("cnu-ver",DATA_VERSION)}
+    S.facilities=fac;
+    S.reports=LS.get("cnu-rep",[]);
+    try{S.isAdmin=sessionStorage.getItem("cnu-admin")==="1"}catch(e){}
+    refresh();
   },
   async login(email,pw){
-    if(S.mode==="firebase")return S.fb.auth.signInWithEmailAndPassword(email,pw);
     if(String(pw).normalize("NFC").trim()!==DEMO_ADMIN_PASSWORD.normalize("NFC"))throw new Error("pw");
     S.isAdmin=true;try{sessionStorage.setItem("cnu-admin","1")}catch(e){}refresh();
   },
-  async logout(){if(S.mode==="firebase")return S.fb.auth.signOut();S.isAdmin=false;try{sessionStorage.removeItem("cnu-admin")}catch(e){}refresh()},
-  async addReport(r){if(S.mode==="firebase"){await S.fb.db.collection("reports").add(r);const m=myReports();m.unshift({...r});LS.set(MY_KEY,m.slice(0,30));refresh();return}r.id="r"+Date.now();S.reports.unshift(r);LS.set("cnu-rep",S.reports);refresh()},
-  async addFacility(f){const{id,...rest}=f;if(S.mode==="firebase")return S.fb.db.collection("facilities").add(rest);rest.id="f"+Date.now();S.facilities.push(rest);LS.set("cnu-fac",S.facilities);refresh()},
-  async delFacility(id){if(S.mode==="firebase")return S.fb.db.collection("facilities").doc(id).delete();S.facilities=S.facilities.filter(f=>f.id!==id);LS.set("cnu-fac",S.facilities);refresh()},
-  async delReport(id){if(S.mode==="firebase")return S.fb.db.collection("reports").doc(id).delete();S.reports=S.reports.filter(r=>r.id!==id);LS.set("cnu-rep",S.reports);refresh()},
-  async approve(r){const{id,status,...f}=r;f.approvedAt=new Date().toISOString();await DB.addFacility(f);await DB.delReport(id)},
-  async loadSeed(){if(S.mode!=="firebase")return;const b=S.fb.db.batch();SEED.forEach(({id,...f})=>b.set(S.fb.db.collection("facilities").doc(),f));await b.commit()}
+  async logout(){S.isAdmin=false;try{sessionStorage.removeItem("cnu-admin")}catch(e){}refresh()},
+  async addReport(r){r.id="r"+Date.now();S.reports.unshift(r);LS.set("cnu-rep",S.reports);refresh()},
+  async addFacility(f){const{id,...rest}=f;rest.id="f"+Date.now()+Math.floor(Math.random()*1000);S.facilities.push(rest);LS.set("cnu-fac",S.facilities);refresh()},
+  async delFacility(id){S.facilities=S.facilities.filter(f=>f.id!==id);LS.set("cnu-fac",S.facilities);refresh()},
+  async delReport(id){S.reports=S.reports.filter(r=>r.id!==id);LS.set("cnu-rep",S.reports);refresh()},
+  async approve(r){const{id,status,...f}=r;f.approvedAt=new Date().toISOString();await DB.addFacility(f);await DB.delReport(id)}
 };
 
 /* ---------- 상태 ---------- */
@@ -405,11 +407,9 @@ map.on("dragstart",()=>{follow=false;$("locate").classList.remove("on")});
 map.on("click",e=>{if(picking)setPick(e.latlng.lat,e.latlng.lng,"지도에서 직접 찍은 위치",false)});
 
 /* 승인 대기 제보: 이 기기에서 보낸 제보(+관리자는 전체)를 흐리게 표시 */
-const MY_KEY="cnu-my";
-function myReports(){const now=Date.now();return (LS.get(MY_KEY,[])||[]).filter(r=>now-Date.parse(r.createdAt)<14*864e5)}
 function pending(){
   const done=new Set(S.facilities.map(f=>f.createdAt));const seen=new Set(),out=[];
-  const src=S.mode==="demo"?S.reports:(S.isAdmin?S.reports:[]).concat(myReports());
+  const src=S.reports;
   src.forEach(r=>{if(!r||r.lat==null||done.has(r.createdAt)||seen.has(r.createdAt))return;seen.add(r.createdAt);out.push({...r,id:"p_"+(r.id||r.createdAt),pending:true,rid:r.id})});
   return out}
 const allItems=()=>S.facilities.concat(pending());
@@ -548,14 +548,18 @@ function startGPS(){
   if(!("geolocation" in navigator)){$("gps").textContent="이 브라우저는 위치 기능을 지원하지 않아요";return}
   if(!window.isSecureContext){$("gps").textContent="https 주소에서 열어야 위치를 쓸 수 있어요";return}
   navigator.geolocation.watchPosition(p=>{
-    const f=gpsFilter(p);if(!f)return;               // 튀는 값은 버림
+    const f=gpsFilter(p);
+    if(GT.on)GT.add(p,f);
+    if(!f)return;               // 튀는 값은 버림
     me=f;const ll=[me.lat,me.lng];
+    checkIndoor();
     if(!meMarker){meMarker=L.marker(ll,{icon:L.divIcon({className:"",iconSize:[18,18],html:'<div class="me-dot"></div>'}),zIndexOffset:1000}).addTo(map);
       meCircle=L.circle(ll,{radius:me.acc,color:"#2563eb",weight:1,fillOpacity:.08}).addTo(map);map.setView(ll,17)}
     else{moveMe(ll,me.acc,f.moving);if(follow&&map.distance(map.getCenter(),ll)>3)map.panTo(ll,{animate:true,duration:0.6})}
     $("gps").textContent=`실시간 위치 · 오차 약 ${Math.round(me.acc)}m${me.raw>30?" · 신호 약함":""}`;$("locate").classList.toggle("on",follow);
     if(picking&&picking.useGps){picking.lat=me.lat;picking.lng=me.lng;picking.locMsg=`GPS 현재 위치 (오차 ${Math.round(me.acc)}m)`;pickMarker&&pickMarker.setLatLng(ll);const e=$("locst");if(e)e.textContent=locText()}
     if(route)onMoveRoute();
+    if(GT.on&&$("admin")&&!$("admin").hidden&&adminTab==="gps")renderAdmin();
   },err=>{$("gps").textContent=err.code===1?"위치 권한이 꺼져 있어요 · 브라우저 설정에서 허용해주세요":"위치를 잡지 못했어요 · 실외에서 다시 시도해보세요"},
   {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
@@ -571,11 +575,13 @@ async function fetchWalk(a,b){
   catch(e){clearTimeout(t);const d=haversine(a,b);return{coords:[[a.lat,a.lng],[b.lat,b.lng]],dist:d,min:Math.max(1,Math.round(d/75)),real:false}}
 }
 async function startRoute(target){
-  if(!route||route.target!==target)guideOpen=target.type==="aed"||target.type==="ext";
+  const fresh=!route||route.target!==target;
+  if(fresh){guideOpen=false;unlockVoice()}
   if(!me){toast("내 위치를 잡아야 길찾기를 할 수 있어요");return}
   toast("도보 경로를 찾는 중…");
   const r=await fetchWalk(me,target);
-  route={target,origin:{...me},last:Date.now(),...r};
+  route={target,origin:{...me},last:Date.now(),arrived:fresh?false:!!(route&&route.arrived),...r};
+  if(fresh&&GUIDE[target.type])say(`${TYPES[target.type].full}까지 안내를 시작합니다. 약 ${r.dist}미터, ${r.min}분 거리입니다. ${GUIDE[target.type].before}`);
   if(routeLayer)map.removeLayer(routeLayer);
   routeLayer=L.layerGroup([
     L.polyline(r.coords,{color:"#ffffff",weight:9,opacity:.9}),
@@ -590,7 +596,7 @@ const GUIDE={
   aed:{title:"AED 사용법",before:"AED가 오는 동안: 어깨를 두드려 반응을 확인하고, 반응이 없으면 119에 신고한 뒤 가슴 중앙을 5cm 깊이로 1분에 100~120번 세게 눌러주세요.",
     steps:[["전원 켜기","뚜껑을 열거나 전원 버튼을 누르면 음성 안내가 시작돼요. 안내를 그대로 따라 하면 돼요."],
       ["패드 붙이기","환자의 윗옷을 벗기고 패드 하나는 오른쪽 쇄골 바로 아래, 다른 하나는 왼쪽 젖꼭지 아래 옆구리에 붙여요. 패드 그림을 보면 위치가 나와 있어요."],
-      ["모두 떨어지기","'분석 중'이라는 안내가 나오면 환자에게서 손을 떼고, 주변 사람도 닿지 않게 해요."],
+      ["모두 떨어지기","'분석 중'이라는 안내가 나오면 환자에게서 손을 떼고, 주변 사람도 닿지 않게 해요. 누군가 닿아 있으면 분석이 틀리거나 쇼크를 받을 수 있어요.",1],
       ["쇼크 버튼 누르기","'쇼크가 필요합니다'라고 하면 아무도 닿지 않았는지 확인하고 깜빡이는 버튼을 눌러요. 필요 없다고 하면 바로 다음 단계로 가요."],
       ["가슴압박 다시 시작","쇼크 직후 바로 가슴압박을 다시 해요. AED가 2분마다 다시 분석하니 119가 올 때까지 안내에 따라 반복해요."]],
     video:"AED 사용법 질병관리청"},
@@ -602,34 +608,63 @@ const GUIDE={
     video:"소화기 사용법 소방청"}
 };
 let guideOpen=false;
+/* 음성 안내: 길찾기 시작 시 자동으로 읽어 줌 (끄기 가능, 설정은 이 기기에 저장) */
+let voiceOn=LS.get("cnu-voice",true);
+const canVoice=()=>"speechSynthesis" in window;
+function unlockVoice(){ // 버튼을 누른 순간에 한 번 말해 두어야 아이폰에서 이후 자동 음성이 나옴
+  if(!canVoice()||!voiceOn)return;
+  try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function say(text){
+  if(!canVoice()||!voiceOn)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="ko-KR";u.rate=1.05;
+    u.onend=()=>{const b=$("gSpeak");if(b)b.textContent="🔊 처음부터 다시 듣기"};speechSynthesis.speak(u)}catch(e){}}
+const stepsText=type=>GUIDE[type].steps.map(([h,d,w],i)=>`${i+1}단계, ${h}. ${w?"중요합니다. ":""}${d}`).join(" ");
 function guideHTML(type){
   const g=GUIDE[type];if(!g)return"";
   return `<div class="guide">
-    <button class="gtoggle" id="gToggle" aria-expanded="${guideOpen}">📖 ${g.title} <span>${guideOpen?"접기 ▲":"펼치기 ▼"}</span></button>
+    ${guideOpen?"":`<p class="gbefore" style="margin:10px 10px 0">${g.before}</p>`}
+    <button class="gtoggle" id="gToggle" aria-expanded="${guideOpen}">📖 ${g.title} ${guideOpen?"":"(도착하면 자동으로 펼쳐져요)"} <span>${guideOpen?"접기 ▲":"펼치기 ▼"}</span></button>
     <div class="gbody" ${guideOpen?"":"hidden"}>
       <p class="gbefore">${g.before}</p>
-      <ol class="gsteps">${g.steps.map(([h,d])=>`<li><b>${h}</b><span>${d}</span></li>`).join("")}</ol>
+      <ol class="gsteps">${g.steps.map(([h,d,w])=>`<li class="${w?"warn":""}"><b>${h}</b><span>${d}</span></li>`).join("")}</ol>
       <div class="gacts">
-        <button class="btn btn-pri btn-sm" id="gSpeak">🔊 음성으로 듣기</button>
+        <button class="btn btn-pri btn-sm" id="gSpeak">🔊 사용법 듣기</button>
         <a class="btn btn-ghost btn-sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(g.video)}" target="_blank" rel="noopener">▶ 영상 보기</a>
         <button class="btn btn-sos btn-sm" id="g119" style="flex:.7">📞 119</button>
       </div>
       <p class="note">공공기관 교육 자료를 바탕으로 정리한 요약이에요. 실제 상황에서는 기기의 음성 안내와 119 상황요원의 지시를 우선 따라주세요.</p>
-    </div></div>`;
+    </div>
+    ${canVoice()?`<div class="vbar" style="padding:0 10px 8px">${voiceOn?"🔊 음성 안내 켜짐":"🔇 음성 안내 꺼짐"}<button class="btn btn-ghost btn-sm" id="gVoice">${voiceOn?"음성 끄기":"음성 켜기"}</button></div>`:""}
+  </div>`;
 }
 function bindGuide(type,rerender){
   const tg=$("gToggle");if(!tg)return;
   tg.onclick=()=>{guideOpen=!guideOpen;rerender()};
   const c=$("g119");if(c)c.onclick=()=>toast("시연 모드예요. 실제로 119에 전화가 걸리지 않아요");
+  const v=$("gVoice");if(v)v.onclick=()=>{voiceOn=!voiceOn;LS.set("cnu-voice",voiceOn);if(!voiceOn&&canVoice())speechSynthesis.cancel();rerender()};
   const sp=$("gSpeak");if(!sp)return;
-  if(!("speechSynthesis" in window)){sp.hidden=true;return}
-  sp.textContent=speechSynthesis.speaking?"⏹ 음성 멈추기":"🔊 음성으로 듣기";
-  sp.onclick=()=>{
-    if(speechSynthesis.speaking){speechSynthesis.cancel();sp.textContent="🔊 음성으로 듣기";return}
-    const g=GUIDE[type];const text=[g.before].concat(g.steps.map(([h,d],i)=>`${i+1}단계, ${h}. ${d}`)).join(" ");
-    const u=new SpeechSynthesisUtterance(text);u.lang="ko-KR";u.rate=1;u.onend=()=>{const b=$("gSpeak");if(b)b.textContent="🔊 음성으로 듣기"};
-    speechSynthesis.cancel();speechSynthesis.speak(u);sp.textContent="⏹ 음성 멈추기";
-  };
+  if(!canVoice()){sp.hidden=true;return}
+  sp.onclick=()=>{if(!voiceOn){voiceOn=true;LS.set("cnu-voice",true)}say(stepsText(type));sp.textContent="🔊 처음부터 다시 듣기"};
+}
+
+/* 도착 후 실내 안내: 층 → 출입구·이동 → 보관함 위치 (멘토링 의견 반영) */
+function arrivalHTML(t){
+  const B=BUILDINGS[t.building]||{},one=t.floor&&floorsOf(t)?.length===1?t.floor:null;
+  const hasElev=S.facilities.some(f=>f.building===t.building&&f.type==="elev");
+  const inHere=here&&here.b===t.building?here.floor:null;
+  const fl=one?(inHere&&inHere!==one?`지금 ${inHere} → <b>${one}</b>로 이동하세요.`:inHere===one?`지금 같은 층(<b>${one}</b>)에 있어요.`:`<b>${one}</b>로 가세요.`):`이 건물 여러 층에 있어요.`;
+  const exits=VEC[t.building]&&VEC[t.building]["1F"]?(VEC[t.building]["1F"].icons||[]).filter(x=>x[0]==="exit").length:0;
+  const img=t.photo?`<img src="${t.photo}" alt="보관함 사진">`:"";
+  return `<div class="arr"><h3>🏁 ${esc(t.building)} 도착 · 여기서부터 이렇게 찾아요</h3><ol>
+    <li><i>①</i><b>층</b><span>${fl}${one&&one!=="1F"?(hasElev?" 이 건물에는 엘리베이터가 있어요.":" 계단을 이용하세요."):""}</span></li>
+    <li><i>②</i><b>출입구·이동</b><span>${exits?`1층 도면의 초록색 EXIT가 출입구예요 (${exits}곳). 들어온 출입구에서 가까운 계단·엘리베이터로 이동하세요.`:"가장 가까운 출입구로 들어가 계단이나 엘리베이터로 이동하세요."}</span></li>
+    <li><i>③</i><b>보관함 위치</b><span>${t.memo?esc(t.memo):"상세 위치 정보가 없어요."}${hasPin(t)?" 도면의 빨간 핀 자리예요.":""}</span>${img}</li>
+  </ol>
+  <div class="row" style="margin-top:8px">${PLANS[t.building]?`<button class="btn btn-pri btn-sm" id="aPlan">🗺 ${esc(one||"건물")} 도면 보기</button>`:""}${PLANS[t.building]?`<button class="btn btn-ghost btn-sm" id="aHere">📍 나 여기(실내)</button>`:""}</div></div>`;
+}
+function arrivalSay(t){
+  const one=t.floor&&floorsOf(t)?.length===1?t.floor:"";
+  say(`${t.building}에 도착했습니다. ${one?one.replace("F","층")+"으로 가세요. ":""}${t.memo?"위치는 "+t.memo+"입니다. ":""}${GUIDE[t.type]?"이제 사용법을 안내합니다. "+stepsText(t.type):""}`);
 }
 
 function showRouteSheet(){
@@ -639,6 +674,7 @@ function showRouteSheet(){
    <div class="meta"><span class="tag" style="background:${t.type?TYPES[t.type].color:"var(--accent)"}">${t.type?TYPES[t.type].name:"건물"}</span><span>${r.real?"도보 경로":"직선 경로 (경로 서버 응답 없음)"}</span></div>
    <h2 style="margin-top:6px">${esc(t.building)}${t.floor?` <span style="font:500 15px var(--f-mono);color:var(--muted)">${esc(t.floor)}</span>`:""}</h2>
    ${t.memo?`<p style="margin:2px 0 0">${esc(t.memo)}</p>`:""}
+   ${r.arrived?arrivalHTML(t):""}
    ${guideHTML(t.type)}
    <div class="stats"><div><b>${r.dist}m</b><span>경로 거리</span></div><div><b>${r.min}분</b><span>도보 예상</span></div><div><b id="left">${left}m</b><span>남은 직선거리</span></div></div>
    ${t.floor&&t.floor!=="1F"?`<p class="note" style="margin-top:10px">건물 도착 후 ${esc(t.floor)}(으)로 이동하세요.${S.facilities.some(f=>f.building===t.building&&f.type==="elev")?" 이 건물에는 엘리베이터가 있어요.":""}</p>`:""}
@@ -648,15 +684,37 @@ function showRouteSheet(){
   $("reroute").onclick=()=>startRoute(t);
   if($("rPlan"))$("rPlan").onclick=()=>openPlan(t.building,t.floor&&floorsOf(t)?.length===1?t.floor:null,t.id);
   $("endRoute").onclick=finishRoute;
+  if($("aPlan"))$("aPlan").onclick=()=>openPlan(t.building,t.floor&&floorsOf(t)?.length===1?t.floor:null,t.id);
+  if($("aHere"))$("aHere").onclick=()=>openPlan(t.building,here&&here.b===t.building?here.floor:null,null,{herePick:true});
   bindGuide(t.type,showRouteSheet);
 }
 function onMoveRoute(){
   const e=$("left");if(e)e.textContent=haversine(me,route.target)+"m";
-  if(haversine(me,route.target)<15){toast("목적지에 도착했어요");finishRoute();return}
+  if(!route.arrived&&(haversine(me,route.target)<30||(here&&here.b===route.target.building))){
+    route.arrived=true;guideOpen=!!GUIDE[route.target.type];toast("건물 근처에 도착했어요");showRouteSheet();arrivalSay(route.target);return}
   if(haversine(me,route.origin)>40&&Date.now()-route.last>20000)startRoute(route.target);
 }
 function endRoute(){route=null;if(routeLayer){map.removeLayer(routeLayer);routeLayer=null}}
 function finishRoute(){endRoute();if("speechSynthesis" in window)speechSynthesis.cancel();closeSheet();selB="";selF="all";refresh();if(me){follow=true;$("locate").classList.add("on");map.setView([me.lat,me.lng],17)}}
+
+/* ---------- 실내 위치: 건물 자동 인식 + 도면에서 '나 여기' ---------- */
+let here=(()=>{const h=LS.get("cnu-here",null);return h&&Date.now()-h.t<30*60000?h:null})();   // {b,floor,vx,vy,t}
+let inDismiss="";
+function nearBuilding(){
+  if(!me)return null;let best=null,bd=1e9;
+  for(const b in BUILDINGS){if(!PLANS[b])continue;const d=haversine(me,BUILDINGS[b]);if(d<bd){bd=d;best=b}}
+  return bd<=45?best:null}
+function checkIndoor(){
+  const bar=$("inbar");if(!bar)return;
+  if(here&&me&&BUILDINGS[here.b]&&haversine(me,BUILDINGS[here.b])>120){here=null;LS.set("cnu-here",null)}
+  const b=nearBuilding();
+  if(here){bar.innerHTML=`🏢 실내: <b>${esc(here.b)} ${esc(here.floor)}</b><button id="inOpen">도면</button><button class="x" id="inClr" aria-label="실내 위치 지우기">✕</button>`;bar.hidden=false;
+    $("inOpen").onclick=()=>openPlan(here.b,here.floor,null,{});$("inClr").onclick=()=>{here=null;LS.set("cnu-here",null);checkIndoor();toast("실내 위치를 지웠어요")};return}
+  if(b&&b!==inDismiss&&!route){bar.innerHTML=`🏢 ${esc(b)} 근처예요<button id="inOpen">실내 위치 찍기</button><button class="x" id="inClr" aria-label="닫기">✕</button>`;bar.hidden=false;
+    $("inOpen").onclick=()=>openPlan(b,null,null,{herePick:true});$("inClr").onclick=()=>{inDismiss=b;bar.hidden=true};return}
+  bar.hidden=true;
+}
+function setHere(b,floor,vx,vy){here={b,floor,vx,vy,t:Date.now()};LS.set("cnu-here",here);checkIndoor();if(route)showRouteSheet()}
 
 /* ---------- 시설 상세 ---------- */
 function showDetail(f){
@@ -756,8 +814,8 @@ function renderAdmin(){
   if(!S.isAdmin){
     A.innerHTML=`<div class="top"><h2>관리자 로그인</h2><button class="btn btn-ghost btn-sm" id="aClose">지도로</button></div>
     <form class="card login" id="lf">
-      ${S.mode==="demo"?`<div class="demo">시연 모드예요. 비밀번호는 코드의 <b>DEMO_ADMIN_PASSWORD</b> 값이고, 데이터는 이 기기에만 저장돼요. 실제 운영은 Firebase를 연결하세요.</div>`:""}
-      ${S.mode==="firebase"?'<label class="f">이메일<input id="lEmail" type="email" autocomplete="username" required></label>':""}
+      <div class="demo">관리자 비밀번호로 로그인해요. 데이터는 이 기기에 저장돼요.</div>
+
       <label class="f">비밀번호<span style="display:flex;gap:6px"><input id="lPw" type="password" autocomplete="current-password" autocapitalize="off" required><button type="button" class="btn btn-ghost btn-sm" id="pwEye" aria-label="비밀번호 보기" style="flex:none">👁</button></span></label>
       <button class="btn btn-pri" id="lBtn">로그인</button>
       <p class="note" id="lErr" hidden style="color:var(--aed)"></p>
@@ -765,7 +823,7 @@ function renderAdmin(){
     $("aClose").onclick=closeAdmin;
     $("pwEye").onclick=()=>{const i=$("lPw");i.type=i.type==="password"?"text":"password"};
     $("lf").onsubmit=async e=>{e.preventDefault();const err=$("lErr");err.hidden=true;$("lBtn").disabled=true;
-      try{await DB.login($("lEmail")?$("lEmail").value.trim():"",$("lPw").value);toast("관리자로 로그인했어요")}
+      try{await DB.login("",$("lPw").value);toast("관리자로 로그인했어요")}
       catch(x){err.textContent="이메일 또는 비밀번호가 맞지 않아요";err.hidden=false;$("lBtn").disabled=false}};
     return;
   }
@@ -778,18 +836,20 @@ function renderAdmin(){
       <div class="note">${new Date(r.createdAt).toLocaleString("ko-KR")}</div>
       <div class="acts"><button class="btn btn-pri btn-sm" data-ok="${r.id}">승인</button><button class="btn btn-danger btn-sm" data-no="${r.id}">반려</button><button class="btn btn-ghost btn-sm" data-see="${r.id}">위치 보기</button>${r.vx!=null&&VEC[r.building]&&VEC[r.building][r.vfloor||r.floor]?`<button class="btn btn-ghost btn-sm" data-vsee="${r.id}">도면 위치</button>`:""}</div></div></div>`).join("")
       :`<div class="card"><b>대기 중인 제보가 없어요</b><p class="note">일반 사용자가 '제보하기'로 보낸 시설이 여기 쌓여요. 사진과 위치를 확인하고 승인하면 지도에 바로 표시돼요.</p></div>`;
-  }else{
+  }else if(adminTab==="mock"){body=mockHTML()}
+  else if(adminTab==="gps"){body=gpsTestHTML()}
+  else{
     const list=S.facilities.slice().sort((a,b)=>a.building.localeCompare(b.building,"ko")||fNum(String(a.floor).split(/[~·]/)[0])-fNum(String(b.floor).split(/[~·]/)[0]));
     body=`<button class="btn btn-pri" id="addF">＋ 지도에서 시설 직접 추가</button>
-      ${S.mode==="firebase"&&!S.facilities.length?'<button class="btn btn-ghost" id="seed">공개 데이터 넣기</button>':""}
+
       ${list.map(f=>`<div class="frow"><span class="pin" style="width:24px;height:24px;background:${TYPES[f.type].color}">${TYPES[f.type].glyph}</span>
         <div class="d"><b>${esc(f.building)} · ${esc(f.floor)} ${TYPES[f.type].name}</b><span>${esc(f.memo)||"-"}${f.src?" · "+esc(f.src):""}</span></div>
         <button class="btn btn-danger btn-sm" data-del="${f.id}">제외</button></div>`).join("")}`;
   }
   A.innerHTML=`<div class="top"><h2>관리자</h2><button class="btn btn-ghost btn-sm" id="aOut">로그아웃</button><button class="btn btn-ghost btn-sm" id="aClose">지도로</button></div>
    <div class="list">
-    ${S.mode==="demo"?'<div class="demo">시연 모드: 이 기기에서 보낸 제보만 보여요. 팀원 제보를 모으려면 Firebase를 연결하세요.</div>':""}
-    <div class="tabs" role="tablist"><button role="tab" aria-selected="${adminTab==="pending"}" data-tab="pending">승인 대기${pend.length?`<span class="badge">${pend.length}</span>`:""}</button><button role="tab" aria-selected="${adminTab==="list"}" data-tab="list">시설 관리 (${S.facilities.length})</button></div>
+    <div class="demo">이 기기에서 보낸 제보가 여기에 모여요.</div>
+    <div class="tabs" role="tablist"><button role="tab" aria-selected="${adminTab==="pending"}" data-tab="pending">승인 대기${pend.length?`<span class="badge">${pend.length}</span>`:""}</button><button role="tab" aria-selected="${adminTab==="list"}" data-tab="list">시설 관리 (${S.facilities.length})</button><button role="tab" aria-selected="${adminTab==="mock"}" data-tab="mock">모의 과제</button><button role="tab" aria-selected="${adminTab==="gps"}" data-tab="gps">GPS 측정</button></div>
     ${body}
    </div>`;
   $("aClose").onclick=closeAdmin;$("aOut").onclick=async()=>{await DB.logout();toast("로그아웃했어요")};
@@ -803,7 +863,71 @@ function renderAdmin(){
   A.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const f=S.facilities.find(x=>x.id===b.dataset.del);
     if(!confirm(`${f.building} ${f.floor} ${TYPES[f.type].name}을(를) 지도에서 제외할까요?`))return;await DB.delFacility(f.id);toast("제외했어요")});
   if($("addF"))$("addF").onclick=()=>{closeAdmin();openForm("admin")};
-  if($("seed"))$("seed").onclick=async()=>{await DB.loadSeed();toast("공개 데이터를 넣었어요")};
+
+  if(adminTab==="mock")bindMock();
+  if(adminTab==="gps")bindGpsTest();
+}
+
+/* ---------- 모의 과제 기록: 처음 온 학우가 보관함을 찾기까지 시간·잘못 간 층 ---------- */
+let MOCK=null;   // 진행 중 {target,who,t0,wrong:[]}
+const mockLog=()=>LS.get("cnu-mock",[]);
+const mmss=ms=>{const s=Math.round(ms/1000);return `${Math.floor(s/60)}분 ${s%60}초`};
+function mockHTML(){
+  const aeds=S.facilities.filter(f=>f.type==="aed"||f.type==="ext").sort((a,b)=>a.building.localeCompare(b.building,"ko"));
+  const log=mockLog();
+  const run=MOCK?`<div class="card mt"><b>진행 중 · ${esc(MOCK.target.building)} ${esc(MOCK.target.floor)} ${TYPES[MOCK.target.type].name} · ${esc(MOCK.who||"참가자")}</b>
+     <div class="big" id="mkT">${mmss(Date.now()-MOCK.t0)}</div>
+     <div class="note">잘못 간 층: ${MOCK.wrong.length?MOCK.wrong.join(", "):"없음"}</div>
+     <div class="row2">${(BUILDINGS[MOCK.target.building]||{floors:[]}).floors.filter(x=>x!==MOCK.target.floor).map(x=>`<button class="btn btn-ghost btn-sm" data-wf="${x}">${x} 잘못 감</button>`).join("")}</div>
+     <div class="row2"><button class="btn btn-danger btn-sm" id="mkFail">포기</button><button class="btn btn-pri" id="mkDone">보관함 찾음 (완료)</button></div></div>`
+   :`<div class="card mt"><b>새 모의 과제</b><p class="note">처음 오는 학우에게 건물 입구에서 보관함을 찾게 하고, 시작부터 보관함 앞 도착까지 시간과 잘못 간 층을 기록해요.</p>
+     <label class="f">찾을 시설<select id="mkSel">${aeds.map(f=>`<option value="${f.id}">${esc(f.building)} ${esc(f.floor)} ${TYPES[f.type].name} · ${esc(f.memo||"")}</option>`).join("")}</select></label>
+     <label class="f">참가자 (이름·조)<input id="mkWho" placeholder="예: 참가자1 / 앱 사용"></label>
+     <button class="btn btn-pri" id="mkGo">▶ 시작 (입구에서)</button></div>`;
+  return run+`<div class="card mt"><b>기록 (${log.length})</b>${log.length?`<table><tr><th>시설</th><th>참가자</th><th>시간</th><th>잘못 간 층</th><th>결과</th></tr>${log.map(r=>`<tr><td>${esc(r.target)}</td><td>${esc(r.who)}</td><td>${mmss(r.ms)}</td><td>${r.wrong.join(", ")||"-"}</td><td>${r.ok?"성공":"포기"}</td></tr>`).join("")}</table>
+    <div class="row2"><button class="btn btn-ghost btn-sm" id="mkCopy">표 복사</button><button class="btn btn-danger btn-sm" id="mkClr">기록 지우기</button></div>`:'<p class="note">아직 기록이 없어요.</p>'}</div>`;
+}
+function bindMock(){
+  clearInterval(bindMock.t);
+  if(MOCK)bindMock.t=setInterval(()=>{const e=$("mkT");if(e)e.textContent=mmss(Date.now()-MOCK.t0);else clearInterval(bindMock.t)},1000);
+  if($("mkGo"))$("mkGo").onclick=()=>{const f=S.facilities.find(x=>x.id===$("mkSel").value);if(!f)return;MOCK={target:f,who:$("mkWho").value.trim(),t0:Date.now(),wrong:[]};renderAdmin()};
+  document.querySelectorAll("[data-wf]").forEach(b=>b.onclick=()=>{MOCK.wrong.push(b.dataset.wf);renderAdmin()});
+  const end=ok=>{const t=MOCK.target,l=mockLog();l.push({target:`${t.building} ${t.floor} ${TYPES[t.type].name}`,who:MOCK.who||"참가자",ms:Date.now()-MOCK.t0,wrong:MOCK.wrong,ok,at:new Date().toISOString()});LS.set("cnu-mock",l);MOCK=null;renderAdmin();toast("기록했어요")};
+  if($("mkDone"))$("mkDone").onclick=()=>end(true);
+  if($("mkFail"))$("mkFail").onclick=()=>end(false);
+  if($("mkCopy"))$("mkCopy").onclick=()=>{const t="시설\t참가자\t시간\t잘못 간 층\t결과\n"+mockLog().map(r=>[r.target,r.who,mmss(r.ms),r.wrong.join(",")||"-",r.ok?"성공":"포기"].join("\t")).join("\n");
+    navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast("복사했어요. 엑셀이나 한글 표에 붙여넣으세요")):toast("이 브라우저는 복사를 지원하지 않아요")};
+  if($("mkClr"))$("mkClr").onclick=()=>{if(confirm("모의 과제 기록을 모두 지울까요?")){LS.set("cnu-mock",[]);renderAdmin()}};
+}
+
+/* ---------- GPS 측정: 기준점에 서서 1분 동안 원본/보정 위치 오차 기록 ---------- */
+const GT={on:false,ref:null,t0:0,raw:[],fil:[],res:LS.get("cnu-gpstest",[]),
+  add(p,f){const t=Date.now();if(t-this.t0>60000){this.finish();return}
+    this.raw.push({t,lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy});
+    if(f)this.fil.push({t,lat:f.lat,lng:f.lng})},
+  stats(a){if(!a.length)return null;const e=a.map(q=>haversine(this.ref,q));let j=0;for(let i=1;i<a.length;i++)if(haversine(a[i-1],a[i])>10)j++;
+    return{avg:Math.round(e.reduce((x,y)=>x+y,0)/e.length*10)/10,max:Math.round(Math.max(...e)*10)/10,jumps:j,n:a.length}},
+  finish(){if(!this.on)return;this.on=false;const r=this.stats(this.raw),f=this.stats(this.fil);
+    if(r)this.res.push({name:this.name,at:new Date().toISOString(),raw:r,fil:f});LS.set("cnu-gpstest",this.res);if(refMk){map.removeLayer(refMk);refMk=null}
+    toast("측정이 끝났어요. 관리자 > GPS 측정에서 결과를 보세요")}};
+let refMk=null;
+function gpsTestHTML(){
+  const R=GT.res;
+  return `<div class="card mt"><b>GPS 정확도 측정</b><p class="note">① 장소 이름을 적고 ② '기준점 찍기'를 누른 뒤 지도에서 지금 서 있는 정확한 자리를 탭하세요. ③ 그 자리에 1분 동안 가만히 서 있으면 폰이 준 원본 위치와 앱이 보정한 위치의 오차가 자동으로 계산돼요.</p>
+   ${GT.on?`<div class="big">${Math.max(0,60-Math.round((Date.now()-GT.t0)/1000))}초</div><div class="note">측정 중 · ${esc(GT.name)} · 원본 ${GT.raw.length}개 기록</div><button class="btn btn-danger btn-sm" id="gtStop">중단</button>`
+   :`<label class="f">장소<input id="gtName" placeholder="예: 민주광장 / 공5 2층 복도"></label><button class="btn btn-pri" id="gtGo">📍 기준점 찍기</button>`}</div>
+   <div class="card mt"><b>결과 (${R.length})</b>${R.length?`<table><tr><th>장소</th><th>원본 평균/최대</th><th>보정 평균/최대</th><th>튐(10m↑) 원본→보정</th></tr>${R.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.raw.avg} / ${r.raw.max}m</td><td>${r.fil?`${r.fil.avg} / ${r.fil.max}m`:"-"}</td><td>${r.raw.jumps} → ${r.fil?r.fil.jumps:"-"}</td></tr>`).join("")}</table>
+   <div class="row2"><button class="btn btn-ghost btn-sm" id="gtCopy">표 복사</button><button class="btn btn-danger btn-sm" id="gtClr">결과 지우기</button></div>`:'<p class="note">아직 측정 결과가 없어요.</p>'}</div>`;
+}
+function bindGpsTest(){
+  if($("gtGo"))$("gtGo").onclick=()=>{const name=$("gtName").value.trim()||`측정 ${GT.res.length+1}`;closeAdmin();toast("지금 서 있는 자리를 지도에서 탭하세요");follow=false;
+    map.once("click",e=>{GT.ref={lat:e.latlng.lat,lng:e.latlng.lng};GT.name=name;GT.raw=[];GT.fil=[];GT.t0=Date.now();GT.on=true;
+      if(refMk)map.removeLayer(refMk);refMk=L.circleMarker(e.latlng,{radius:8,color:"#b7791f",weight:3,fillOpacity:.3}).addTo(map);
+      toast("측정 시작! 1분 동안 움직이지 마세요");setTimeout(()=>GT.finish(),61000)})};
+  if($("gtStop"))$("gtStop").onclick=()=>{GT.finish();renderAdmin()};
+  if($("gtCopy"))$("gtCopy").onclick=()=>{const t="장소\t원본 평균(m)\t원본 최대(m)\t보정 평균(m)\t보정 최대(m)\t원본 튐\t보정 튐\n"+GT.res.map(r=>[r.name,r.raw.avg,r.raw.max,r.fil?r.fil.avg:"-",r.fil?r.fil.max:"-",r.raw.jumps,r.fil?r.fil.jumps:"-"].join("\t")).join("\n");
+    navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast("복사했어요")):toast("이 브라우저는 복사를 지원하지 않아요")};
+  if($("gtClr"))$("gtClr").onclick=()=>{if(confirm("GPS 측정 결과를 모두 지울까요?")){GT.res=[];LS.set("cnu-gpstest",[]);renderAdmin()}};
 }
 
 
@@ -832,15 +956,16 @@ const pinFloorOK=(f,x)=>f.vfloor?f.vfloor===x:(floorsOf(f)?.length===1&&onFloor(
 const vecFloors=b=>VEC[b]?((BUILDINGS[b]?BUILDINGS[b].floors:[]).filter(x=>VEC[b][x]).concat(Object.keys(VEC[b]))).filter((x,i,a)=>a.indexOf(x)===i):[];
 const pickFloor=P=>P.floor==="전층"?(P.vfloor&&VEC[P.building]&&VEC[P.building][P.vfloor]?P.vfloor:vecFloors(P.building)[0]):P.floor;
 function renderPlan(){
-  const {b,floor,hlId,pick,preview}=pvState;
-  const hasVec=!!(VEC[b]&&VEC[b][floor]),useVec=hasVec&&(pick||pvModeSel==="vec");
-  $("pvMode").hidden=!hasVec||!!pick;$("pvHint").hidden=!pick;
+  const {b,floor,hlId,pick,preview,herePick}=pvState;
+  const hasVec=!!(VEC[b]&&VEC[b][floor]),useVec=hasVec&&(pick||herePick||pvModeSel==="vec");
+  $("pvMode").hidden=!hasVec||!!pick||!!herePick;$("pvHint").hidden=!pick&&!herePick;
+  $("pvHint").textContent=herePick?"지금 서 있는 자리를 도면에서 탭하세요":"도면을 탭해서 위치를 찍어주세요";
   pvMap.off("click");
   $("pvMode").querySelectorAll("button").forEach(x=>{x.setAttribute("aria-pressed",x.dataset.m===(useVec?"vec":"photo"));x.onclick=()=>{pvModeSel=x.dataset.m;renderPlan()}});
-  $("pvTitle").textContent=pick?`${b} ${floor} · 위치 찍기`:preview?`${b} ${floor} · 제보 위치`:`${b} ${floor} 내부지도`;
-  const fls=(BUILDINGS[b]?BUILDINGS[b].floors:Object.keys(PLANS[b])).filter(x=>PLANS[b][x]&&(!pick||(VEC[b]&&VEC[b][x])));
+  $("pvTitle").textContent=herePick?`${b} ${floor} · 나 여기`:pick?`${b} ${floor} · 위치 찍기`:preview?`${b} ${floor} · 제보 위치`:`${b} ${floor} 내부지도`;
+  const fls=(BUILDINGS[b]?BUILDINGS[b].floors:Object.keys(PLANS[b])).filter(x=>PLANS[b][x]&&(!(pick||herePick)||(VEC[b]&&VEC[b][x])));
   $("pvTabs").innerHTML=fls.map(x=>{const has=S.facilities.some(f=>f.building===b&&f.type==="aed"&&pinFloorOK(f,x));return `<button aria-pressed="${x===floor}" class="${has?"has":""}" data-f="${x}">${x}</button>`}).join("");
-  $("pvTabs").querySelectorAll("button").forEach(t=>t.onclick=()=>{pvState={b,floor:t.dataset.f,hlId:null,pick,preview:null};if(pick)pvState.tmp=null;renderPlan()});
+  $("pvTabs").querySelectorAll("button").forEach(t=>t.onclick=()=>{pvState={b,floor:t.dataset.f,hlId:pvState.hlId,pick,herePick,preview:null};renderPlan()});
   pvMap.eachLayer(l=>pvMap.removeLayer(l));
   let W,H;
   if(useVec){const V=VEC[b][floor];W=V.w;H=V.h;
@@ -849,9 +974,9 @@ function renderPlan(){
   else{const P=PLANS[b][floor];W=P.w;H=P.h;L.imageOverlay(P.src,[[0,0],[H,W]]).addTo(pvMap)}
   const bounds=[[0,0],[H,W]];
   pvMap.setMaxBounds(L.latLngBounds([]));
-  const here=allItems().filter(f=>f.building===b&&onFloor(f,floor));
+  const onFl=allItems().filter(f=>f.building===b&&onFloor(f,floor));
   const pins=[];
-  here.filter(f=>hasPin(f)&&pinFloorOK(f,floor)).forEach(f=>{
+  onFl.filter(f=>hasPin(f)&&pinFloorOK(f,floor)).forEach(f=>{
     const ll=pinXY(b,floor,f,useVec);if(!ll)return;pins.push(f.id);
     const t=TYPES[f.type];
     L.marker(ll,{icon:L.divIcon({className:"",iconSize:[30,30],iconAnchor:[15,15],
@@ -860,6 +985,18 @@ function renderPlan(){
   });
   const dropPin=(ll,cls)=>L.marker(ll,{interactive:false,zIndexOffset:1000,icon:L.divIcon({className:"",iconSize:[26,26],iconAnchor:[13,26],html:`<div class="pick" style="${cls||""}"></div>`})}).addTo(pvMap);
   if(preview&&(preview.vfloor||preview.floor)===floor){const ll=pinXY(b,floor,preview,useVec);if(ll)dropPin(ll,"background:#b7791f")}
+  if(here&&here.b===b&&here.floor===floor&&!herePick){const ll=pinXY(b,floor,{vx:here.vx,vy:here.vy},useVec);
+    if(ll)L.marker(ll,{interactive:false,zIndexOffset:900,icon:L.divIcon({className:"",iconSize:[22,22],iconAnchor:[11,11],html:'<div class="here-pin" title="나 여기"></div>'})}).addTo(pvMap)}
+  if(herePick){
+    let tmp=here&&here.b===b&&here.floor===floor?{vx:here.vx,vy:here.vy}:null,mk=null;
+    const put=()=>{if(mk)pvMap.removeLayer(mk);if(tmp)mk=L.marker([H-tmp.vy,tmp.vx],{interactive:false,icon:L.divIcon({className:"",iconSize:[22,22],iconAnchor:[11,11],html:'<div class="here-pin"></div>'})}).addTo(pvMap);drawFoot()};
+    pvMap.on("click",e=>{const x=e.latlng.lng,y=H-e.latlng.lat;if(x<0||y<0||x>W||y>H)return;tmp={vx:Math.round(x),vy:Math.round(y)};put()});
+    const drawFoot=()=>{$("pvFoot").innerHTML=`<div class="pv-pick"><button class="btn btn-ghost" id="pkCx">취소</button><button class="btn btn-pri" id="pkOk" ${tmp?"":"disabled"}>여기 있어요</button></div>
+      <div>실내에서는 GPS가 부정확해서, 지금 층을 고르고 서 있는 자리를 탭하면 그 위치를 기준으로 안내해요. 지금 층: <b>${floor}</b></div>`;
+      $("pkCx").onclick=closePlan;
+      $("pkOk").onclick=()=>{if(!tmp)return;setHere(b,floor,tmp.vx,tmp.vy);closePlan();toast(`${b} ${floor}에 있는 걸로 표시했어요`)}};
+    put();
+  }
   if(pick){
     let tmp=pvState.tmp||(picking&&picking.building===b&&picking.vfloor===floor&&picking.vx!=null?{vx:picking.vx,vy:picking.vy}:null),mk=null;
     const put=()=>{if(mk)pvMap.removeLayer(mk);if(tmp)mk=dropPin([H-tmp.vy,tmp.vx]);pvState.tmp=tmp;drawFoot()};
@@ -882,18 +1019,20 @@ function renderPlan(){
     const hl=hlId&&allItems().find(f=>f.id===hlId);const ll=hl&&hasPin(hl)&&pinXY(b,floor,hl,useVec);
     if(ll)pvMap.setView(ll,Math.min(z+1.5,1.5),{animate:false})
     else if(preview&&(preview.vfloor||preview.floor)===floor){const pl=pinXY(b,floor,preview,useVec);if(pl)pvMap.setView(pl,Math.min(z+1.5,1.5),{animate:false})}},40);
-  if(pick)return;
-  const aedText=here.filter(f=>f.type==="aed"&&!pins.includes(f.id)).map(f=>`<span>♥ AED · ${esc(f.memo)}</span>`).join("");
+  if(pick||herePick)return;
+  const aedText=onFl.filter(f=>f.type==="aed"&&!pins.includes(f.id)).map(f=>`<span>♥ AED · ${esc(f.memo)}</span>`).join("");
   const legend=useVec?`<div class="pv-legend"><span><i style="background:#e8771a"></i>소화기</span><span><i style="background:#d92b2b"></i>소화전</span><span><i style="background:#3b6fd8"></i>비상벨·완강기</span><span><i style="background:#16a34a;border-radius:2px"></i>비상구</span><span><i style="background:#4b5b8c;border-radius:2px"></i>엘리베이터</span><span>🚹🚺 화장실</span></div>`:"";
   $("pvFoot").innerHTML=`${aedText?`<div class="chips2">${aedText}</div>`:""}${legend}
     <div>${pins.length?"동그란 핀이 AED 위치예요. ":""}${useVec?"현장 피난안내도를 보고 다시 그린 도면이에요. 위치가 헷갈리면 '원본 사진'을 눌러 보세요.":"도면 속 빨간 표시(소화기·소화전)와 비상구도 함께 확인하세요."}</div>
-    <div>출처: 현장 피난안내도·층별 안내판 사진 (2026년 11월 촬영). 실제와 다를 수 있어요.</div>`;
+    <div>출처: 현장 피난안내도·층별 안내판 사진 (2026년 11월 촬영). 실제와 다를 수 있어요.</div>
+    ${VEC[b]?`<button class="btn btn-ghost btn-sm" id="pvHere" style="margin-top:6px">📍 ${here&&here.b===b?"내 실내 위치 다시 찍기":"나 여기 (실내 위치 찍기)"}</button>`:""}`;
+  if($("pvHere"))$("pvHere").onclick=()=>{pvState={b,floor,hlId:null,herePick:true};renderPlan()};
 }
 function closePlan(){$("pv").hidden=true}
 $("pvClose").onclick=closePlan;
 
 /* ---------- 시작 ---------- */
-DB.init();startGPS();
+DB.init();startGPS();checkIndoor();
 if(isAdminHash())openAdmin();
 </script>
 </body>
